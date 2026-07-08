@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PEN CORRIDOR — Late-Inning Lead Protection Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0F1A;          /* night sky over the park */
+    --panel:#101a2c;
+    --panel2:#0d1524;
+    --line:#1e2c45;
+    --ink:#E7EDF6;
+    --muted:#7C8AA5;
+    --clay:#C97B4A;        /* infield dirt — headers/eyebrows */
+    --go:#4ADE80;          /* signal green */
+    --warn:#FBBF24;
+    --bad:#F87171;
+    --corridor:rgba(74,222,128,.16);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--ink);font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:13px;line-height:1.45}
+  h1,h2,h3,.disp{font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em}
+  button{font-family:inherit;cursor:pointer}
+  a{color:var(--go)}
+  :focus-visible{outline:2px solid var(--go);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  /* ---------- header ---------- */
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d1626,var(--bg))}
+  .brand{display:flex;align-items:baseline;gap:10px}
+  .brand h1{font-size:26px;font-weight:700;text-transform:uppercase}
+  .brand h1 em{font-style:normal;color:var(--go)}
+  .brand .sub{color:var(--muted);font-size:11px}
+  .spacer{flex:1}
+  .hbtn{background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:7px 12px;border-radius:6px;font-size:12px}
+  .hbtn:hover{border-color:var(--clay)}
+  .hbtn.on{border-color:var(--go);color:var(--go)}
+  #status{font-size:11px;color:var(--muted)}
+  #clock{font-size:12px;color:var(--clay)}
+
+  /* ---------- settings ---------- */
+  #settings{display:none;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel2)}
+  #settings.open{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .set label{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+  .set input[type=range]{width:100%}
+  .set .val{color:var(--go);font-size:12px}
+  .set input[type=number]{width:70px;background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:4px 6px;border-radius:4px}
+
+  /* ---------- board ---------- */
+  main{padding:16px 18px;display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  #board{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+  .empty{grid-column:1/-1;border:1px dashed var(--line);border-radius:10px;padding:36px;text-align:center;color:var(--muted)}
+  .empty .disp{font-size:20px;color:var(--ink);margin-bottom:6px}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+  .card.bet{border-color:var(--go);box-shadow:0 0 0 1px var(--go),0 0 22px rgba(74,222,128,.18)}
+  .card.lean{border-color:var(--warn)}
+  .card .top{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+  .inning{font-family:'Barlow Condensed';font-size:18px;font-weight:700;color:var(--clay);min-width:66px;text-transform:uppercase}
+  .sim-tag{font-size:9px;color:var(--bad);border:1px solid var(--bad);border-radius:3px;padding:1px 4px}
+  .beacon{width:10px;height:10px;border-radius:50%;background:var(--line)}
+  .card.bet .beacon{background:var(--go);animation:pulse 1.4s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}70%{box-shadow:0 0 0 10px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+  .verdict{margin-left:auto;font-family:'Barlow Condensed';font-weight:700;font-size:16px;letter-spacing:.08em}
+  .verdict.BET{color:var(--go)} .verdict.LEAN{color:var(--warn)} .verdict.PASS{color:var(--muted)} .verdict.NOCALL{color:var(--bad)}
+
+  .teams{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:2px 12px 8px}
+  .trow{display:contents}
+  .tname{font-family:'Barlow Condensed';font-size:19px;font-weight:600}
+  .tname.fav{color:var(--go)}
+  .tscore{font-family:'Barlow Condensed';font-size:19px;font-weight:700;text-align:right}
+  .pen{font-size:10px;color:var(--muted);margin-left:6px}
+  .penA{color:var(--go)} .penB{color:#9be7b6} .penC{color:var(--warn)} .penD,.penF{color:var(--bad)}
+
+  /* corridor gauge — the signature */
+  .rail{position:relative;height:26px;margin:4px 12px 8px;background:var(--panel2);border:1px solid var(--line);border-radius:5px}
+  .zone{position:absolute;top:0;bottom:0;background:var(--corridor);border-left:1px solid var(--go);border-right:1px solid var(--go)}
+  .needle{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);transition:left .6s ease}
+  .card.bet .needle{background:var(--go)}
+  .railpct{position:absolute;right:6px;top:4px;font-size:12px;font-weight:600}
+  .raillab{position:absolute;left:6px;top:5px;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px}
+  .chip{border:1px solid var(--line);border-radius:4px;padding:3px 7px;font-size:10px;color:var(--muted);background:var(--panel2)}
+  .chip.ok{color:var(--go);border-color:rgba(74,222,128,.4)}
+  .chip.risk{color:var(--warn);border-color:rgba(251,191,36,.4)}
+  .chip.hot{color:var(--bad);border-color:rgba(248,113,113,.4)}
+  .why{padding:0 12px 10px;font-size:10px;color:var(--muted)}
+  .fair{color:var(--clay)}
+
+  /* ---------- side: alert feed ---------- */
+  aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;max-height:78vh;overflow:auto}
+  aside h2{font-size:16px;color:var(--clay);text-transform:uppercase;margin-bottom:8px}
+  .alog{font-size:11px;border-left:2px solid var(--line);padding:4px 8px;margin-bottom:8px;color:var(--muted)}
+  .alog.bet{border-color:var(--go);color:var(--ink)}
+  .alog .t{color:var(--clay)}
+  footer{padding:12px 18px;color:var(--muted);font-size:10px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>PEN <em>CORRIDOR</em></h1>
+    <span class="sub">7th-inning+ favorites · lead protection desk · 75–95 band</span>
+  </div>
+  <div class="spacer"></div>
+  <span id="clock"></span>
+  <span id="status">idle</span>
+  <button class="hbtn" id="btnRefresh">Refresh now</button>
+  <button class="hbtn" id="btnSound">Sound: ON</button>
+  <button class="hbtn" id="btnNotif">Enable notifications</button>
+  <button class="hbtn" id="btnSim">Sim mode</button>
+  <button class="hbtn" id="btnSettings">Thresholds</button>
+</header>
+
+<div id="settings">
+  <div class="set"><label>Corridor low (min fav WP)</label><input type="range" id="wpLo" min="55" max="90" value="75"><span class="val" id="wpLoV">75%</span></div>
+  <div class="set"><label>Corridor high (max fav WP)</label><input type="range" id="wpHi" min="80" max="99" value="95"><span class="val" id="wpHiV">95%</span></div>
+  <div class="set"><label>Min bullpen score (fav)</label><input type="range" id="penMin" min="40" max="90" value="70"><span class="val" id="penMinV">70 (B)</span></div>
+  <div class="set"><label>Max opp runs, last 2 inn (momentum)</label><input type="number" id="momMax" value="1" min="0" max="5"></div>
+  <div class="set"><label>Wind risk threshold (mph)</label><input type="number" id="windMax" value="12" min="5" max="30"></div>
+  <div class="set"><label>Poll interval (sec)</label><input type="number" id="pollSec" value="30" min="15" max="120"></div>
+  <div class="set"><label>Earliest inning</label><input type="number" id="minInn" value="7" min="5" max="9"></div>
+</div>
+
+<main>
+  <section id="board"><div class="empty"><div class="disp">Scanning the slate…</div>Games appear here once any matchup reaches your earliest inning.</div></section>
+  <aside>
+    <h2>Alert feed</h2>
+    <div id="feed"><div class="alog">No alerts yet. A card fires when a favorite sits inside the corridor with a trustworthy pen, calm park, and no opposing momentum.</div></div>
+  </aside>
+</main>
+
+<footer>
+  Model: Brownian run-diff WP (σ≈0.62/out) + RE24 base-out adjustment + pen-quality lead shift. Data: ESPN scoreboard · MLB StatsAPI relief splits · Open-Meteo park weather. Fair¢ = model WP as contract price. Informational tool — not betting advice; verify prices before acting.
+</footer>
+
+<script>
+"use strict";
+/* =============== CONFIG / STATE =============== */
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard";
+/* ---- CORS PROXY ----
+   MLB StatsAPI (and sometimes ESPN) block cross-origin browser requests once
+   this file is on a real domain. Paste your Cloudflare Worker URL below to route
+   those two feeds through it. Leave "" to call them directly (works locally /
+   from file://, and ESPN often works direct on deploy — but statsapi usually
+   won't). The Worker just needs: fetch(new URL(request.url).searchParams.get('url'))
+   with Access-Control-Allow-Origin:* on the response.                          */
+const PROXY = "";   // e.g. "https://mlb-cors.YOURNAME.workers.dev/?url="
+const px = u => PROXY ? PROXY + encodeURIComponent(u) : u;
+const SEASON = new Date().getFullYear();
+const S = {
+  soundOn:true, simOn:false, notifOn:false, timer:null,
+  penStats:{}, penMode:"relief",       // mlbamId -> {era,whip,k9,score,grade}
+  weather:{},                          // venueKey -> {t,wind,precip,ts}
+  alerted:{},                          // gameId -> lastVerdict
+  games:[]
+};
+/* ESPN abbrev -> MLBAM id, park coords, roof */
+const TEAMS = {
+  LAA:{id:108,lat:33.800,lon:-117.883,roof:false}, ARI:{id:109,lat:33.445,lon:-112.067,roof:true},
+  BAL:{id:110,lat:39.284,lon:-76.622,roof:false},  BOS:{id:111,lat:42.346,lon:-71.097,roof:false},
+  CHC:{id:112,lat:41.948,lon:-87.655,roof:false},  CIN:{id:113,lat:39.097,lon:-84.507,roof:false},
+  CLE:{id:114,lat:41.496,lon:-81.685,roof:false},  COL:{id:115,lat:39.756,lon:-104.994,roof:false},
+  DET:{id:116,lat:42.339,lon:-83.049,roof:false},  HOU:{id:117,lat:29.757,lon:-95.356,roof:true},
+  KC:{id:118,lat:39.051,lon:-94.480,roof:false},   LAD:{id:119,lat:34.074,lon:-118.240,roof:false},
+  WSH:{id:120,lat:38.873,lon:-77.007,roof:false},  NYM:{id:121,lat:40.757,lon:-73.846,roof:false},
+  OAK:{id:133,lat:38.580,lon:-121.513,roof:false}, ATH:{id:133,lat:38.580,lon:-121.513,roof:false},
+  PIT:{id:134,lat:40.447,lon:-80.006,roof:false},  SD:{id:135,lat:32.708,lon:-117.157,roof:false},
+  SEA:{id:136,lat:47.591,lon:-122.332,roof:true},  SF:{id:137,lat:37.778,lon:-122.389,roof:false},
+  STL:{id:138,lat:38.623,lon:-90.193,roof:false},  TB:{id:139,lat:27.980,lon:-82.507,roof:false},
+  TEX:{id:140,lat:32.747,lon:-97.084,roof:true},   TOR:{id:141,lat:43.641,lon:-79.389,roof:true},
+  MIN:{id:142,lat:44.982,lon:-93.278,roof:false},  PHI:{id:143,lat:39.906,lon:-75.166,roof:false},
+  ATL:{id:144,lat:33.891,lon:-84.468,roof:false},  CHW:{id:145,lat:41.830,lon:-87.634,roof:false},
+  CWS:{id:145,lat:41.830,lon:-87.634,roof:false},  MIA:{id:146,lat:25.778,lon:-80.220,roof:true},
+  NYY:{id:147,lat:40.829,lon:-73.926,roof:false},  MIL:{id:158,lat:43.028,lon:-87.971,roof:true}
+};
+/* RE24 expected runs [outs][baseState bitmask 1st|2nd|3rd] */
+const RE24 = [
+  [0.48,0.85,1.06,1.44,1.30,1.76,1.96,2.29],
+  [0.25,0.50,0.64,0.88,0.95,1.10,1.34,1.54],
+  [0.10,0.22,0.32,0.43,0.35,0.48,0.57,0.75]
+];
+
+/* =============== HELPERS =============== */
+const $ = id => document.getElementById(id);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+function normCdf(x){ // Abramowitz-Stegun erf approx
+  const t=1/(1+0.2316419*Math.abs(x));
+  const d=0.3989423*Math.exp(-x*x/2);
+  let p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));
+  return x>0?1-p:p;
+}
+function cfg(){
+  return {
+    wpLo:+$("wpLo").value, wpHi:+$("wpHi").value, penMin:+$("penMin").value,
+    momMax:+$("momMax").value, windMax:+$("windMax").value,
+    pollSec:clamp(+$("pollSec").value||30,15,120), minInn:clamp(+$("minInn").value||7,5,9)
+  };
+}
+function setStatus(t){ $("status").textContent=t; }
+function now(){ return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+
+/* =============== BULLPEN (MLB StatsAPI) =============== */
+async function loadPens(){
+  const urls = [
+    [`https://statsapi.mlb.com/api/v1/teams/stats?season=${SEASON}&group=pitching&stats=statSplits&sitCodes=r&sportIds=1`, "relief"],
+    [`https://statsapi.mlb.com/api/v1/teams/stats?season=${SEASON}&group=pitching&stats=season&sportIds=1`, "team-pitching"]
+  ];
+  for(const [url,mode] of urls){
+    try{
+      const r = await fetch(px(url)); if(!r.ok) throw 0;
+      const j = await r.json();
+      const splits = j?.stats?.[0]?.splits || [];
+      if(!splits.length) throw 0;
+      const map={};
+      for(const s of splits){
+        const id = s?.team?.id; const st = s?.stat||{};
+        if(!id) continue;
+        const era=+st.era||99, whip=+st.whip||9, k9=+st.strikeoutsPer9Inn||0;
+        map[id]=gradePen(era,whip,k9);
+      }
+      if(Object.keys(map).length>=20){ S.penStats=map; S.penMode=mode; return; }
+    }catch(e){/* try next */}
+  }
+  S.penMode="unavailable";
+}
+function gradePen(era,whip,k9){
+  // score 0-100: ERA (55%), WHIP (30%), K/9 (15%) mapped against league-ish ranges
+  const eraS = clamp((5.20-era)/(5.20-2.80),0,1);
+  const whipS= clamp((1.55-whip)/(1.55-1.05),0,1);
+  const k9S  = clamp((k9-7.0)/(11.0-7.0),0,1);
+  const score= Math.round(100*(0.55*eraS+0.30*whipS+0.15*k9S));
+  const grade= score>=80?"A":score>=70?"B":score>=55?"C":score>=40?"D":"F";
+  return {era,whip,k9,score,grade};
+}
+
+/* =============== WEATHER (Open-Meteo) =============== */
+async function getWeather(abbr){
+  const t = TEAMS[abbr]; if(!t) return null;
+  if(t.roof) return {roof:true};
+  const key=abbr, cached=S.weather[key];
+  if(cached && Date.now()-cached.ts < 15*60*1000) return cached;
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${t.lat}&longitude=${t.lon}&current=temperature_2m,wind_speed_10m,precipitation&temperature_unit=fahrenheit&wind_speed_unit=mph`;
+    const r=await fetch(u); const j=await r.json();
+    const c=j.current||{};
+    const w={roof:false,temp:Math.round(c.temperature_2m),wind:Math.round(c.wind_speed_10m),precip:+c.precipitation||0,ts:Date.now()};
+    S.weather[key]=w; return w;
+  }catch(e){ return null; }
+}
+
+/* =============== WIN PROBABILITY =============== */
+/* fav = leading team. Returns pct 1-99 for the leader. */
+function winProb(g){
+  const lead = Math.abs(g.homeScore-g.awayScore);
+  if(lead===0) return null;
+  const favIsHome = g.homeScore>g.awayScore;
+  // outs remaining for each side (regulation 9-inning baseline)
+  const inn=g.inning, outs=g.outs||0, top=g.half==="top";
+  const rem=Math.max(0,9-inn);                       // full innings after this one
+  const awayOutsLeft = top ? (3-outs)+rem*3 : rem*3; // away still to bat
+  const homeOutsLeft = top ? rem*3+3        : (3-outs)+rem*3;
+  // trailing team's remaining outs drive the comeback variance; leader's
+  // remaining at-bats add insurance-run variance at a discount
+  const dogOutsLeft = favIsHome ? awayOutsLeft : homeOutsLeft;
+  const favOutsLeft = favIsHome ? homeOutsLeft : awayOutsLeft;
+  const defOutsLeft = dogOutsLeft;
+  const totalOuts   = Math.max(1, dogOutsLeft + favOutsLeft*0.6);
+  // effective lead: subtract expected runs of current batting team's base-out state if they trail
+  let effLead=lead;
+  const batTrailing = (top && favIsHome) || (!top && !favIsHome);
+  if(batTrailing && outs<=2){
+    const bs=(g.on1?1:0)|(g.on2?2:0)|(g.on3?4:0);
+    effLead -= (RE24[Math.min(outs,2)][bs]-RE24[Math.min(outs,2)][0]); // runners beyond empty state
+  }
+  // bullpen shift: pen quality differential nudges effective lead
+  if(g.favPen && g.dogPen){
+    effLead += ((g.favPen.score-g.dogPen.score)/100)*0.35*(defOutsLeft/3);
+  }
+  // weather variance: wind-out heat inflates run environment (hurts leads slightly)
+  let sigmaPerOut=0.62;
+  if(g.wx && !g.wx.roof){
+    if(g.wx.wind>=15) sigmaPerOut+=0.06;
+    if(g.wx.temp>=85) sigmaPerOut+=0.03;
+  }
+  const sd=sigmaPerOut*Math.sqrt(totalOuts);
+  const wpGauss=normCdf(effLead/sd);
+  // Empirical comeback tail: convolve the chaser's per-inning run distribution
+  // over its remaining innings (captures big-inning clustering Poisson misses).
+  // League-avg inning run dist, shifted toward 0 by fav pen quality / run env.
+  let inn0=[0.728,0.148,0.066,0.031,0.015,0.007,0.003,0.002];
+  let shift=0;
+  if(g.favPen) shift += clamp((g.favPen.score-55)/100*0.28, -0.10, 0.12); // good pen -> more zeros
+  if(g.wx && !g.wx.roof){ if(g.wx.wind>=15) shift-=0.03; if(g.wx.temp>=85) shift-=0.02; }
+  if(shift!==0){
+    const d=inn0.slice(); const move=Math.abs(shift);
+    for(let r=1;r<d.length;r++){ const m=d[r]*move; d[r]-=m*Math.sign(shift); d[0]+=m*Math.sign(shift); }
+    const s=d.reduce((a,b)=>a+b,0); inn0=d.map(x=>x/s);
+  }
+  const conv=(a,b)=>{const out=new Array(Math.min(a.length+b.length-1,12)).fill(0);
+    for(let i=0;i<a.length;i++)for(let j=0;j<b.length && i+j<12;j++)out[i+j]+=a[i]*b[j];return out;};
+  // partial current inning (if chaser batting): fraction of the inning left
+  let dist=[1];
+  const fullInnings=Math.floor(dogOutsLeft/3);
+  const fracOuts=dogOutsLeft%3;
+  if(fracOuts>0){
+    const f=fracOuts/3;
+    const part=inn0.map((p,r)=>r===0?(1-f)+f*p:f*p);
+    dist=conv(dist,part);
+  }
+  for(let i=0;i<fullInnings;i++) dist=conv(dist,inn0);
+  // runners already aboard for the chaser add a mini-distribution
+  if(batTrailing && outs<=2){
+    const bs=(g.on1?1:0)|(g.on2?2:0)|(g.on3?4:0);
+    const re=Math.max(0,RE24[Math.min(outs,2)][bs]-RE24[Math.min(outs,2)][0]);
+    if(re>0.05){ const p=clamp(re/1.2,0,0.85); dist=conv(dist,[1-p,p*0.7,p*0.3]); }
+  }
+  let pOver=0,pExact=0;
+  for(let r=0;r<dist.length;r++){ if(r===lead)pExact=dist[r]; else if(r>lead)pOver+=dist[r]; }
+  const wpEmp=1-(pOver+0.5*pExact);
+  let wp=0.5*wpGauss+0.5*wpEmp;
+  if(favIsHome) wp=Math.min(0.995,wp+0.015); // last-licks edge
+  return clamp(Math.round(wp*100),1,99);
+}
+
+/* =============== MOMENTUM =============== */
+function momentum(g){
+  // runs by trailing (chasing) team in its last 2 completed offensive innings
+  const favIsHome=g.homeScore>g.awayScore;
+  const line = favIsHome? g.awayLine : g.homeLine;
+  const done = line.filter(v=>v!==null);
+  const last2 = done.slice(-2);
+  return last2.reduce((a,b)=>a+(+b||0),0);
+}
+
+/* =============== VERDICT =============== */
+function judge(g,c){
+  const checks=[];
+  let miss=0, hard=false;
+  const inBand = g.wp!==null && g.wp>=c.wpLo && g.wp<=c.wpHi;
+  checks.push([inBand, g.wp===null?"no lead":`WP ${g.wp}% ${inBand?"in":"outside"} ${c.wpLo}–${c.wpHi}`]);
+  if(!inBand){ hard=true; }
+  const penOK = g.favPen ? g.favPen.score>=c.penMin : false;
+  checks.push([penOK, g.favPen?`fav pen ${g.favPen.grade} (${g.favPen.score})`:"pen data n/a"]);
+  if(!penOK) miss++;
+  const momOK = g.mom<=c.momMax;
+  checks.push([momOK, `opp ${g.mom} run${g.mom===1?"":"s"} last 2 inn`]);
+  if(!momOK) miss++;
+  let wxOK=true, wxTxt="wx n/a";
+  if(g.wx){
+    if(g.wx.roof){ wxTxt="roof/indoor"; }
+    else{
+      wxOK = g.wx.wind < c.windMax && g.wx.precip<=0;
+      wxTxt = `${g.wx.temp}°F · ${g.wx.wind}mph${g.wx.precip>0?" · precip":""}`;
+    }
+  }
+  checks.push([wxOK,wxTxt]);
+  if(!wxOK) miss++;
+  let v;
+  if(hard || g.wp===null) v = g.wp===null?"NOCALL":"PASS";
+  else if(miss===0) v="BET";
+  else if(miss===1) v="LEAN";
+  else v="PASS";
+  return {v,checks};
+}
+
+/* =============== FETCH + BUILD =============== */
+async function scan(){
+  const c=cfg();
+  setStatus("fetching…");
+  let events=[];
+  if(S.simOn){ events=simEvents(); }
+  else{
+    try{
+      const r=await fetch(px(ESPN)); const j=await r.json();
+      events=j.events||[];
+    }catch(e){ setStatus("ESPN fetch failed — retrying next cycle"); render([]); return; }
+  }
+  const games=[];
+  for(const ev of events){
+    try{
+      const comp=ev.competitions?.[0]; if(!comp) continue;
+      const st=ev.status||{}; if(st.type?.state!=="in" && !S.simOn) continue;
+      const inning=+st.period||0;
+      if(inning < c.minInn) continue;
+      const detail=(st.type?.shortDetail||"").toLowerCase();
+      const half = detail.includes("bot")||detail.includes("end") ? "bottom" : "top";
+      const home=comp.competitors.find(x=>x.homeAway==="home");
+      const away=comp.competitors.find(x=>x.homeAway==="away");
+      const lineOf=t=>{const l=(t.linescores||[]).map(x=>x?.value??null); while(l.length<9)l.push(null); return l;};
+      const sit=comp.situation||{};
+      const g={
+        id:ev.id, sim:!!ev._sim,
+        homeAb:home.team.abbreviation, awayAb:away.team.abbreviation,
+        homeName:home.team.shortDisplayName||home.team.abbreviation,
+        awayName:away.team.shortDisplayName||away.team.abbreviation,
+        homeScore:+home.score||0, awayScore:+away.score||0,
+        homeLine:lineOf(home), awayLine:lineOf(away),
+        inning, half, outs:clamp(+sit.outs||0,0,3),
+        on1:!!sit.onFirst, on2:!!sit.onSecond, on3:!!sit.onThird,
+        stateTxt:st.type?.shortDetail||`${half} ${inning}`
+      };
+      if(g.homeScore===g.awayScore) { g.wp=null; }
+      const favIsHome=g.homeScore>g.awayScore;
+      g.favAb = favIsHome?g.homeAb:g.awayAb;
+      g.dogAb = favIsHome?g.awayAb:g.homeAb;
+      const favId=TEAMS[g.favAb]?.id, dogId=TEAMS[g.dogAb]?.id;
+      g.favPen = ev._favPen || S.penStats[favId] || null;
+      g.dogPen = ev._dogPen || S.penStats[dogId] || null;
+      g.wx = ev._wx || await getWeather(g.homeAb);
+      g.wp = g.homeScore===g.awayScore ? null : winProb(g);
+      g.mom = momentum(g);
+      const jr=judge(g,c); g.verdict=jr.v; g.checks=jr.checks;
+      games.push(g);
+    }catch(e){/* skip malformed event */}
+  }
+  S.games=games;
+  render(games);
+  fireAlerts(games,c);
+  setStatus(`${S.simOn?"SIM · ":""}updated ${now()} · pens: ${S.penMode} · ${games.length} game(s) in window`);
+}
+
+/* =============== RENDER =============== */
+function render(games){
+  const b=$("board");
+  if(!games.length){
+    b.innerHTML=`<div class="empty"><div class="disp">No games in the window</div>Nothing live at inning ${cfg().minInn}+ right now. The desk re-scans every ${cfg().pollSec}s.${S.penMode==="unavailable"?"<br><br>⚠ Bullpen feed unreachable — verdicts limited.":""}</div>`;
+    return;
+  }
+  const order={BET:0,LEAN:1,PASS:2,NOCALL:3};
+  games.sort((a,b2)=>order[a.verdict]-order[b2.verdict] || (b2.wp||0)-(a.wp||0));
+  b.innerHTML=games.map(cardHTML).join("");
+}
+function penTag(p){ return p?`<span class="pen pen${p.grade}">PEN ${p.grade} · ${p.era.toFixed(2)} ERA</span>`:`<span class="pen">PEN —</span>`; }
+function cardHTML(g){
+  const c=cfg();
+  const favIsHome=g.homeScore>g.awayScore;
+  const cls=g.verdict==="BET"?"bet":g.verdict==="LEAN"?"lean":"";
+  const fair=g.wp?`${g.wp}¢`:"—";
+  const zoneL=c.wpLo, zoneW=c.wpHi-c.wpLo;
+  const needle=g.wp!==null?clamp(g.wp,1,99):50;
+  const chips=g.checks.map(([ok,txt])=>`<span class="chip ${ok?"ok":"risk"}">${txt}</span>`).join("");
+  return `<div class="card ${cls}">
+    <div class="top">
+      <span class="beacon"></span>
+      <span class="inning">${g.stateTxt}</span>
+      ${g.sim?'<span class="sim-tag">SIM</span>':""}
+      <span class="verdict ${g.verdict}">${g.verdict==="NOCALL"?"NO CALL":g.verdict}</span>
+    </div>
+    <div class="teams">
+      <div class="trow"><span class="tname ${!favIsHome?"fav":""}">${g.awayName}${penTag(g.dogAb===g.awayAb?g.dogPen:g.favPen)}</span><span class="tscore">${g.awayScore}</span></div>
+      <div class="trow"><span class="tname ${favIsHome?"fav":""}">${g.homeName}${penTag(g.dogAb===g.homeAb?g.dogPen:g.favPen)}</span><span class="tscore">${g.homeScore}</span></div>
+    </div>
+    <div class="rail" title="Favorite win probability vs your corridor">
+      <span class="raillab">corridor</span>
+      <span class="zone" style="left:${zoneL}%;width:${zoneW}%"></span>
+      <span class="needle" style="left:${needle}%"></span>
+      <span class="railpct">${g.wp!==null?g.wp+"%":"—"}</span>
+    </div>
+    <div class="chips">${chips}</div>
+    <div class="why">Fav: <b>${g.favAb}</b> · fair <span class="fair">${fair}</span> · outs ${g.outs} · bases ${g.on1?"1":"·"}${g.on2?"2":"·"}${g.on3?"3":"·"}</div>
+  </div>`;
+}
+
+/* =============== ALERTS =============== */
+let audioCtx=null;
+function chime(){
+  if(!S.soundOn) return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const t=audioCtx.currentTime;
+    [[880,0],[1318.5,0.16]].forEach(([f,dt])=>{
+      const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+      o.frequency.value=f; o.type="sine";
+      g.gain.setValueAtTime(0.0001,t+dt); g.gain.exponentialRampToValueAtTime(0.25,t+dt+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dt+0.5);
+      o.connect(g); g.connect(audioCtx.destination); o.start(t+dt); o.stop(t+dt+0.55);
+    });
+  }catch(e){}
+}
+function fireAlerts(games,c){
+  for(const g of games){
+    const prev=S.alerted[g.id];
+    if(g.verdict==="BET" && prev!=="BET"){
+      const msg=`${g.favAb} protect-the-lead: ${g.stateTxt}, WP ${g.wp}%, pen ${g.favPen?g.favPen.grade:"?"} — fair ${g.wp}¢`;
+      log(msg,true); chime();
+      if(S.notifOn && Notification.permission==="granted"){
+        try{ new Notification("PEN CORRIDOR — BET signal",{body:msg}); }catch(e){}
+      }
+    } else if(prev==="BET" && g.verdict!=="BET"){
+      log(`${g.favAb} exited the corridor (${g.verdict}) — ${g.stateTxt}, WP ${g.wp??"—"}%`,false);
+    }
+    S.alerted[g.id]=g.verdict;
+  }
+}
+function log(msg,isBet){
+  const d=document.createElement("div");
+  d.className="alog"+(isBet?" bet":"");
+  d.innerHTML=`<span class="t">${now()}</span> — ${msg}`;
+  const f=$("feed"); f.prepend(d);
+  while(f.children.length>40) f.removeChild(f.lastChild);
+}
+
+/* =============== SIM MODE =============== */
+function simEvents(){
+  const mk=(id,aAb,hAb,aS,hS,inn,half,outs,aLine,hLine,favPen,dogPen,wx)=>({
+    id:"sim"+id,_sim:true,_favPen:favPen,_dogPen:dogPen,_wx:wx,
+    status:{type:{state:"in",shortDetail:`${half==="top"?"Top":"Bot"} ${inn}th`},period:inn},
+    competitions:[{situation:{outs,onFirst:id===2,onSecond:false,onThird:false},competitors:[
+      {homeAway:"away",score:String(aS),team:{abbreviation:aAb,shortDisplayName:aAb},linescores:aLine.map(v=>({value:v}))},
+      {homeAway:"home",score:String(hS),team:{abbreviation:hAb,shortDisplayName:hAb},linescores:hLine.map(v=>({value:v}))}
+    ]}]
+  });
+  return [
+    mk(1,"SEA","LAD",2,5,8,"top",1,[0,1,0,0,1,0,0],[2,0,1,0,2,0,0],gradePen(3.05,1.12,9.8),gradePen(4.4,1.38,8.2),{roof:false,temp:71,wind:6,precip:0,ts:Date.now()}),
+    mk(2,"NYY","BOS",6,4,7,"bottom",2,[0,3,0,1,0,2,0],[1,0,2,0,1,0,0],gradePen(3.9,1.30,8.9),gradePen(3.6,1.22,9.1),{roof:false,temp:88,wind:16,precip:0,ts:Date.now()}),
+    mk(3,"HOU","TEX",1,7,9,"top",0,[0,0,1,0,0,0,0,0],[2,2,0,3,0,0,0,0],gradePen(2.95,1.08,10.4),gradePen(4.8,1.45,7.6),{roof:true})
+  ];
+}
+
+/* =============== WIRING =============== */
+function tick(){ $("clock").textContent=new Date().toLocaleTimeString(); }
+function restartLoop(){
+  clearInterval(S.timer);
+  S.timer=setInterval(scan, cfg().pollSec*1000);
+}
+$("btnRefresh").onclick=scan;
+$("btnSound").onclick=e=>{S.soundOn=!S.soundOn;e.target.textContent="Sound: "+(S.soundOn?"ON":"OFF");e.target.classList.toggle("on",S.soundOn);if(S.soundOn)chime();};
+$("btnNotif").onclick=async e=>{
+  if(!("Notification" in window)){e.target.textContent="Notifications n/a";return;}
+  const p=await Notification.requestPermission();
+  S.notifOn=(p==="granted");
+  e.target.textContent=S.notifOn?"Notifications ON":"Notifications blocked";
+  e.target.classList.toggle("on",S.notifOn);
+};
+$("btnSim").onclick=e=>{S.simOn=!S.simOn;e.target.classList.toggle("on",S.simOn);S.alerted={};scan();};
+$("btnSettings").onclick=()=>$("settings").classList.toggle("open");
+["wpLo","wpHi","penMin"].forEach(id=>$(id).oninput=()=>{
+  $("wpLoV").textContent=$("wpLo").value+"%";
+  $("wpHiV").textContent=$("wpHi").value+"%";
+  const p=+$("penMin").value;
+  $("penMinV").textContent=`${p} (${p>=80?"A":p>=70?"B":p>=55?"C":"D"})`;
+  if(+$("wpLo").value>=+$("wpHi").value)$("wpHi").value=+$("wpLo").value+5;
+  render(S.games);
+});
+["momMax","windMax","minInn"].forEach(id=>$(id).onchange=scan);
+$("pollSec").onchange=restartLoop;
+
+setInterval(tick,1000); tick();
+(async()=>{ setStatus("loading bullpen splits…"); await loadPens(); await scan(); restartLoop(); })();
+</script>
+</body>
+</html>
